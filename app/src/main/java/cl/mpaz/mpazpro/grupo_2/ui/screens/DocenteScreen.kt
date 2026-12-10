@@ -54,6 +54,7 @@ fun DocenteScreen(
     onEditar: (Int) -> Unit,
     onNuevo: () -> Unit,
     onSalir: () -> Unit,
+    onPerfil: () -> Unit = {},
     viewModel: DocenteViewModel = viewModel(factory = AppViewModelFactory.Factory)
 ) {
     // Cada vez que se abre la pantalla, trae del servidor lo último (otros dispositivos)
@@ -64,7 +65,7 @@ fun DocenteScreen(
     var confirmarEdicion by rememberSaveable { mutableStateOf<Int?>(null) }
 
     Scaffold(
-        topBar = { BarraSuperior(viewModel.nombre, onSalir = { viewModel.cerrarSesion(); onSalir() }) },
+        topBar = { BarraSuperior(viewModel.nombre, onSalir = { viewModel.cerrarSesion(); onSalir() }, onPerfil = onPerfil) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onNuevo,

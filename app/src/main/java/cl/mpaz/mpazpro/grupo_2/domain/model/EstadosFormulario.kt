@@ -92,3 +92,63 @@ data class PreguntaFormEstado(
     val intentado: Boolean = false,          // los errores se muestran después del primer "Agregar"
     val errores: Map<CampoPregunta, String> = emptyMap()
 )
+
+// ---------- Usuarios: registro, recuperación, perfil y administración ----------
+
+enum class CampoUsuario { USUARIO, NOMBRE, CORREO, PIN, CONFIRMACION, PIN_ACTUAL, CODIGO }
+
+/** Agrega o quita el error de un campo (null = el campo quedó correcto). */
+fun Map<CampoUsuario, String>.conError(campo: CampoUsuario, error: String?): Map<CampoUsuario, String> =
+    if (error == null) this - campo else this + (campo to error)
+
+data class RegistroEstado(
+    val usuario: String = "",
+    val nombre: String = "",
+    val correo: String = "",
+    val pin: String = "",
+    val confirmacion: String = "",
+    val errores: Map<CampoUsuario, String> = emptyMap(),
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false,
+    val registrado: Boolean = false
+)
+
+data class RecuperarEstado(
+    val paso: Int = 1,                 // 1: pedir el código · 2: escribir el código y el PIN nuevo
+    val usuario: String = "",
+    val correo: String = "",
+    val codigo: String = "",
+    val pin: String = "",
+    val confirmacion: String = "",
+    val codigoEnviado: String? = null, // se muestra en pantalla si el teléfono no permite notificaciones
+    val errores: Map<CampoUsuario, String> = emptyMap(),
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false,
+    val listo: Boolean = false
+)
+
+data class PerfilEstado(
+    val usuario: String = "",
+    val rol: Rol? = null,
+    val nombre: String = "",
+    val correo: String = "",
+    val pinActual: String = "",
+    val pinNuevo: String = "",
+    val errores: Map<CampoUsuario, String> = emptyMap(),
+    val mensaje: String? = null,
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false
+)
+
+data class UsuarioFormEstado(
+    val id: Int = 0,                   // 0 = usuario nuevo
+    val usuario: String = "",
+    val nombre: String = "",
+    val correo: String = "",
+    val rol: Rol = Rol.ESTUDIANTE,
+    val pin: String = "",              // al editar, vacío = no cambiar
+    val activo: Boolean = true,
+    val errores: Map<CampoUsuario, String> = emptyMap(),
+    val errorGeneral: String? = null,
+    val cargando: Boolean = false
+)

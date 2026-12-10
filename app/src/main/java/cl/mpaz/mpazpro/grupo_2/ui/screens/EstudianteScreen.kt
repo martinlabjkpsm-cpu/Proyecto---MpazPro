@@ -81,6 +81,7 @@ fun EstudianteScreen(
     esTablet: Boolean,
     onAbrirActividad: (Int, TipoActividad) -> Unit,
     onSalir: () -> Unit,
+    onPerfil: () -> Unit = {},
     viewModel: EstudianteViewModel = viewModel(factory = AppViewModelFactory.Factory)
 ) {
     // Cada vez que se abre la pantalla, trae del servidor lo último (otros dispositivos)
@@ -92,7 +93,7 @@ fun EstudianteScreen(
     var confirmarSalida by rememberSaveable { mutableStateOf(false) }
     var pestana by rememberSaveable { mutableIntStateOf(0) }   // 0 = materias, 1 = logros
 
-    Scaffold(topBar = { BarraSuperior("🚀 MPAZ PRO · 3.º Básico", onSalir = { confirmarSalida = true }) }) { innerPadding ->
+    Scaffold(topBar = { BarraSuperior("🚀 MPAZ PRO · 3.º Básico", onSalir = { confirmarSalida = true }, onPerfil = onPerfil) }) { innerPadding ->
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (esTablet) 2 else 1),

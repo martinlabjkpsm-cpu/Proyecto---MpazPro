@@ -20,10 +20,11 @@ object DatosIniciales {
 
         dao.insertarUsuarios(
             listOf(
-                UsuarioEntity(usuario = "utp01", pin = "1234", nombre = "Jefatura UTP", rol = Rol.UTP),
-                UsuarioEntity(usuario = "docente01", pin = "1234", nombre = "Docente 3.º A", rol = Rol.DOCENTE),
-                UsuarioEntity(usuario = "est01", pin = "1111", nombre = "Estudiante 01", rol = Rol.ESTUDIANTE),
-                UsuarioEntity(usuario = "est02", pin = "1111", nombre = "Estudiante 02", rol = Rol.ESTUDIANTE)
+                UsuarioEntity(usuario = "utp01", pin = "1234", nombre = "Jefatura UTP", rol = Rol.UTP, correo = "utp01@mpaz.cl"),
+                UsuarioEntity(usuario = "docente01", pin = "1234", nombre = "Docente 3.º A", rol = Rol.DOCENTE, correo = "docente01@mpaz.cl"),
+                UsuarioEntity(usuario = "est01", pin = "1111", nombre = "Estudiante 01", rol = Rol.ESTUDIANTE, correo = "est01@mpaz.cl"),
+                UsuarioEntity(usuario = "est02", pin = "1111", nombre = "Estudiante 02", rol = Rol.ESTUDIANTE, correo = "est02@mpaz.cl"),
+                UsuarioEntity(usuario = "admin01", pin = "1234", nombre = "Administración", rol = Rol.ADMINISTRADOR, correo = "admin01@mpaz.cl")
             )
         )
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -46,6 +47,8 @@ import cl.mpaz.mpazpro.grupo_2.ui.viewmodels.LoginViewModel
 @Composable
 fun LoginScreen(
     onIngreso: (Rol) -> Unit,
+    onRegistro: () -> Unit = {},
+    onRecuperar: () -> Unit = {},
     viewModel: LoginViewModel = viewModel(factory = AppViewModelFactory.Factory)
 ) {
 
@@ -101,10 +104,16 @@ fun LoginScreen(
 
                     BotonPrincipal("Entrar", viewModel::ingresar, cargando = estado.cargando,
                         modifier = Modifier.testTag(TagsPrueba.LOGIN_ENTRAR))
+
+                    // NUEVO EFT: registro y recuperación del PIN (ms-usuarios)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = onRecuperar) { Text("¿Olvidaste tu PIN?") }
+                        TextButton(onClick = onRegistro) { Text("Crear cuenta") }
+                    }
                 }
             }
             Text(
-                "Usuarios ficticios: utp01 y docente01 (PIN 1234) · est01 y est02 (PIN 1111)",
+                "Usuarios ficticios: admin01, utp01 y docente01 (PIN 1234) · est01 y est02 (PIN 1111)",
                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center
             )
         }

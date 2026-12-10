@@ -28,6 +28,40 @@ object Validaciones {
     }
 
 
+    // ---------- Cuenta de usuario (registro, recuperación, perfil, administrador) ----------
+
+    fun nombre(valor: String): String? = when {
+        valor.isBlank() -> "Escribe el nombre"
+        valor.trim().length < 3 -> "Mínimo 3 caracteres"
+        valor.trim().length > 60 -> "Máximo 60 caracteres"
+        else -> null
+    }
+
+    // Regex propia (no android.util.Patterns) para que también funcione en las pruebas unitarias
+    private val PATRON_CORREO = Regex("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$")
+
+    fun correo(valor: String): String? = when {
+        valor.isBlank() -> "Escribe el correo"
+        !PATRON_CORREO.matches(valor.trim()) -> "Correo no válido (ej: nombre@mpaz.cl)"
+        else -> null
+    }
+
+    fun confirmarPin(pin: String, confirmacion: String): String? = when {
+        confirmacion.isBlank() -> "Repite el PIN"
+        pin != confirmacion -> "Los PIN no coinciden"
+        else -> null
+    }
+
+    /** PIN nuevo en el perfil o al editar un usuario: vacío = no cambiar. */
+    fun pinOpcional(valor: String): String? = if (valor.isBlank()) null else pin(valor)
+
+    fun codigo(valor: String): String? = when {
+        valor.isBlank() -> "Escribe el código que te llegó"
+        valor.length != 6 || !valor.all { it.isDigit() } -> "El código tiene 6 números"
+        else -> null
+    }
+
+
     fun intentos(valor: String): String? {
         val numero = valor.toIntOrNull()
         return when {

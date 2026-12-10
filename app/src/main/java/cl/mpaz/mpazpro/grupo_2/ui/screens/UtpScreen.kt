@@ -46,6 +46,7 @@ import cl.mpaz.mpazpro.grupo_2.ui.viewmodels.UtpViewModel
 fun UtpScreen(
     esTablet: Boolean,
     onSalir: () -> Unit,
+    onPerfil: () -> Unit = {},
     viewModel: UtpViewModel = viewModel(factory = AppViewModelFactory.Factory)
 ) {
     // Cada vez que se abre la pantalla, trae del servidor lo último (otros dispositivos)
@@ -53,7 +54,7 @@ fun UtpScreen(
     val contenidos by viewModel.contenidos.collectAsStateWithLifecycle()
     val revision by viewModel.revision.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { BarraSuperior(viewModel.nombre, onSalir = { viewModel.cerrarSesion(); onSalir() }) }) { innerPadding ->
+    Scaffold(topBar = { BarraSuperior(viewModel.nombre, onSalir = { viewModel.cerrarSesion(); onSalir() }, onPerfil = onPerfil) }) { innerPadding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (esTablet) 2 else 1),
             contentPadding = PaddingValues(16.dp),

@@ -18,12 +18,16 @@ import cl.mpaz.mpazpro.grupo_2.di.AppViewModelFactory
 import cl.mpaz.mpazpro.grupo_2.domain.model.Rol
 import cl.mpaz.mpazpro.grupo_2.domain.model.TipoActividad
 import cl.mpaz.mpazpro.grupo_2.ui.screens.ActividadScreen
+import cl.mpaz.mpazpro.grupo_2.ui.screens.AdminScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.AsignarScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.ContenidoFormScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.DocenteScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.EstudianteScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.InformeScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.LoginScreen
+import cl.mpaz.mpazpro.grupo_2.ui.screens.PerfilScreen
+import cl.mpaz.mpazpro.grupo_2.ui.screens.RecuperarScreen
+import cl.mpaz.mpazpro.grupo_2.ui.screens.RegistroScreen
 import cl.mpaz.mpazpro.grupo_2.ui.screens.UtpScreen
 import cl.mpaz.mpazpro.grupo_2.ui.viewmodels.DocenteViewModel
 import cl.mpaz.mpazpro.grupo_2.ui.viewmodels.EstudianteViewModel
@@ -38,6 +42,8 @@ fun AppNavegacion(esTablet: Boolean) {
         navController.navigate(Rutas.LOGIN) { popUpTo(navController.graph.id) { inclusive = true } }
     }
 
+    val abrirPerfil: () -> Unit = { navController.navigate(Rutas.PERFIL) }
+
     NavHost(
         navController = navController,
         startDestination = Rutas.LOGIN,
@@ -45,10 +51,33 @@ fun AppNavegacion(esTablet: Boolean) {
         exitTransition = { fadeOut() }
     ) {
         composable(Rutas.LOGIN) {
-            LoginScreen(onIngreso = { rol ->
+            LoginScreen(
+                onIngreso = { rol ->
+                    navController.navigate(Rutas.inicio(rol)) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+                },
+                onRegistro = { navController.navigate(Rutas.REGISTRO) },
+                onRecuperar = { navController.navigate(Rutas.RECUPERAR) }
+            )
+        }
 
-                navController.navigate(Rutas.inicio(rol)) { popUpTo(Rutas.LOGIN) { inclusive = true } }
-            })
+        // ---------- Cuenta (sin sesión) ----------
+        composable(Rutas.REGISTRO) {
+            RegistroScreen(onVolver = { navController.popBackStack() }, onRegistrado = { navController.popBackStack() })
+        }
+        composable(Rutas.RECUPERAR) {
+            RecuperarScreen(onVolver = { navController.popBackStack() })
+        }
+
+        // ---------- Mi perfil (cualquier rol con sesión) ----------
+        composable(Rutas.PERFIL) {
+            RequiereSesion(cerrarSesion) { PerfilScreen(onVolver = { navController.popBackStack() }) }
+        }
+
+        // ---------- Administrador ----------
+        composable(Rutas.ADMIN) {
+            RequiereRol(Rol.ADMINISTRADOR, cerrarSesion) {
+                AdminScreen(onSalir = cerrarSesion, onPerfil = abrirPerfil)
+            }
         }
 
 
@@ -58,7 +87,8 @@ fun AppNavegacion(esTablet: Boolean) {
                 EstudianteScreen(
                     esTablet = esTablet,
                     onAbrirActividad = { id, tipo -> navController.navigate(Rutas.actividad(id, tipo.name)) },
-                    onSalir = cerrarSesion
+                    onSalir = cerrarSesion,
+                    onPerfil = abrirPerfil
                 )
             }
         }
@@ -91,7 +121,8 @@ fun AppNavegacion(esTablet: Boolean) {
                     onInforme = { id -> navController.navigate(Rutas.informe(id)) },
                     onEditar = { id -> navController.navigate(Rutas.contenidoForm(id)) },
                     onNuevo = { navController.navigate(Rutas.contenidoForm(0)) },
-                    onSalir = cerrarSesion
+                    onSalir = cerrarSesion,
+                    onPerfil = abrirPerfil
                 )
             }
         }
@@ -123,12 +154,23 @@ fun AppNavegacion(esTablet: Boolean) {
         // ---------- UTP ----------
         composable(Rutas.UTP) {
             RequiereRol(Rol.UTP, cerrarSesion) {
-                UtpScreen(esTablet = esTablet, onSalir = cerrarSesion)
+                UtpScreen(esTablet = esTablet, onSalir = cerrarSesion, onPerfil = abrirPerfil)
             }
         }
     }
 }
 
+
+// Muestra la pantalla solo si hay una sesión activa (cualquier rol).
+@Composable
+private fun RequiereSesion(onSinSesion: () -> Unit, contenido: @Composable () -> Unit) {
+    val app = LocalContext.current.applicationContext as MPazApp
+    if (app.repositorio.usuarioActual == null) {
+        LaunchedEffect(Unit) { onSinSesion() }
+    } else {
+        contenido()
+    }
+}
 
 // Muestra la pantalla solo si hay una sesión activa con el rol correcto.
 // Si Android cerró la app (se pierde la sesión) o el rol no corresponde, vuelve al login.

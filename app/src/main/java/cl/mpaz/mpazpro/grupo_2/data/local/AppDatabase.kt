@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [UsuarioEntity::class, ContenidoEntity::class, PreguntaEntity::class,
         IntentoEntity::class, RespuestaEntity::class],
-    version = 2,   // v2: campos curriculares, fechas y opcionElegida
+    version = 3,   // v2: campos curriculares, fechas y opcionElegida · v3: correo y activo en usuarios
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -37,12 +37,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // v2 -> v3: datos de cuenta para registro, recuperación y administración de usuarios
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE usuarios ADD COLUMN correo TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE usuarios ADD COLUMN activo INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         @Volatile private var instancia: AppDatabase? = null
 
         fun obtener(context: Context): AppDatabase =
             instancia ?: synchronized(this) {
                 instancia ?: Room.databaseBuilder(context, AppDatabase::class.java, "mpazpro.db")
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instancia = it }
             }

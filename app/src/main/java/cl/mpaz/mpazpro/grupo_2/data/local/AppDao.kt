@@ -25,6 +25,29 @@ interface AppDao {
     @Query("SELECT COUNT(*) FROM usuarios")
     suspend fun contarUsuarios(): Int                                                 // R
 
+    // ---------- Usuarios (ms-usuarios) ----------
+
+    @Query("SELECT * FROM usuarios ORDER BY rol, nombre")
+    fun observarUsuarios(): Flow<List<UsuarioEntity>>                                 // R (avisa)
+
+    @Query("SELECT * FROM usuarios")
+    suspend fun usuarios(): List<UsuarioEntity>                                       // R
+
+    @Query("SELECT * FROM usuarios WHERE usuario = :usuario LIMIT 1")
+    suspend fun buscarPorUsuario(usuario: String): UsuarioEntity?                     // R
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardarUsuario(usuario: UsuarioEntity)                                // C/U
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardarUsuarios(usuarios: List<UsuarioEntity>)                        // C/U
+
+    @Query("DELETE FROM usuarios WHERE id = :id")
+    suspend fun eliminarUsuario(id: Int)                                              // D
+
+    @Query("DELETE FROM usuarios WHERE id NOT IN (:ids)")
+    suspend fun borrarUsuariosExcepto(ids: List<Int>)
+
 
     @Insert
     suspend fun insertarContenido(contenido: ContenidoEntity): Long                   // C

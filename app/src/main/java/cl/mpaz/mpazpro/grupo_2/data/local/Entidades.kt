@@ -14,7 +14,9 @@ data class UsuarioEntity(
     val usuario: String,      // ej: "est01"
     val pin: String,          // MVP académico con PIN ficticio
     val nombre: String,       // nombre ficticio: "Estudiante 01"
-    val rol: Rol
+    val rol: Rol,
+    val correo: String = "",  // NUEVO v3: para registro y recuperación del PIN
+    val activo: Boolean = true // NUEVO v3: el administrador puede desactivar cuentas
 )
 
 

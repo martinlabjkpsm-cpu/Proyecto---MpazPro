@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Person
@@ -45,7 +46,12 @@ import cl.mpaz.mpazpro.grupo_2.ui.theme.Verde
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BarraSuperior(titulo: String, onVolver: (() -> Unit)? = null, onSalir: (() -> Unit)? = null) {
+fun BarraSuperior(
+    titulo: String,
+    onVolver: (() -> Unit)? = null,
+    onSalir: (() -> Unit)? = null,
+    onPerfil: (() -> Unit)? = null
+) {
     TopAppBar(
         title = { Text(titulo) },
         navigationIcon = {
@@ -54,6 +60,9 @@ fun BarraSuperior(titulo: String, onVolver: (() -> Unit)? = null, onSalir: (() -
             }
         },
         actions = {
+            if (onPerfil != null) IconButton(onClick = onPerfil) {
+                Icon(Icons.Filled.AccountCircle, contentDescription = "Mi perfil")
+            }
             if (onSalir != null) IconButton(onClick = onSalir) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Cerrar sesión")
             }

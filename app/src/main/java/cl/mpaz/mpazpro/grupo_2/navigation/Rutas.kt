@@ -5,6 +5,10 @@ import cl.mpaz.mpazpro.grupo_2.domain.model.Rol
 
 object Rutas {
     const val LOGIN = "login"
+    const val REGISTRO = "registro"
+    const val RECUPERAR = "recuperar"
+    const val PERFIL = "perfil"
+    const val ADMIN = "admin"
 
     const val ESTUDIANTE = "estudiante"
     const val ACTIVIDAD = "estudiante/actividad/{contenidoId}/{tipo}"
@@ -21,6 +25,7 @@ object Rutas {
     const val UTP = "utp"
 
     fun inicio(rol: Rol) = when (rol) {
+        Rol.ADMINISTRADOR -> ADMIN
         Rol.UTP -> UTP
         Rol.DOCENTE -> DOCENTE
         Rol.ESTUDIANTE -> ESTUDIANTE

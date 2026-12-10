@@ -38,12 +38,13 @@ class MPazApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val db = AppDatabase.obtener(this)
-        // Room + DataStore + microservicios Spring Boot (ms-contenidos :8080 y ms-resultados :8081)
+        // Room + DataStore + microservicios Spring Boot (ms-contenidos :8080, ms-resultados :8081 y ms-usuarios :8082)
         repositorio = MPazRepository(
             db.dao(),
             PreferenciasDataStore(this),
             RetrofitMicroservicios.contenidosApi(),
-            RetrofitMicroservicios.resultadosApi()
+            RetrofitMicroservicios.resultadosApi(),
+            RetrofitMicroservicios.usuariosApi()
         )
         vibracion = Vibracion(this)
         notificaciones = Notificaciones(this)

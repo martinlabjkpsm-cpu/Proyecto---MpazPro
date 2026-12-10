@@ -11,16 +11,28 @@ import cl.mpaz.mpazpro.grupo_2.data.local.UsuarioEntity
 import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.ContenidosApi
 import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.IntentoRequest
 import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.RespuestaDto
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.ErrorServidor
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.LoginRequest
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.PerfilRequest
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.RecuperarRequest
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.RegistroRequest
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.RestablecerRequest
 import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.ResultadosApi
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.UsuarioAdminRequest
+import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.UsuariosApi
 import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.aDto
 import cl.mpaz.mpazpro.grupo_2.data.remote.microservicios.aEntidad
 import cl.mpaz.mpazpro.grupo_2.domain.model.Estado
+import cl.mpaz.mpazpro.grupo_2.domain.model.Resultado
+import cl.mpaz.mpazpro.grupo_2.domain.model.mapear
 import cl.mpaz.mpazpro.grupo_2.domain.model.TipoActividad
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.google.gson.Gson
+import retrofit2.HttpException
 
 // La única puerta a los datos: habla con Room, DataStore y los microservicios Spring Boot.
 //
@@ -37,7 +49,8 @@ class MPazRepository(
     private val dao: AppDao,
     private val preferencias: Preferencias,
     private val contenidosApi: ContenidosApi? = null,
-    private val resultadosApi: ResultadosApi? = null
+    private val resultadosApi: ResultadosApi? = null,
+    private val usuariosApi: UsuariosApi? = null
 ) {
 
     var usuarioActual: UsuarioEntity? = null
@@ -48,9 +61,17 @@ class MPazRepository(
     val enLinea: StateFlow<Boolean> = _enLinea.asStateFlow()
 
 
+    /**
+     * 1) Pregunta a ms-usuarios. Si responde bien, guarda una copia en Room (con el PIN) para entrar sin red.
+     * 2) Si el servidor responde que los datos son incorrectos (401) o la cuenta está desactivada (403), no entra.
+     * 3) Solo si NO hay conexión, revisa la copia local de Room.
+     */
     suspend fun iniciarSesion(usuario: String, pin: String): UsuarioEntity? {
         DatosIniciales.cargarSiEstaVacia(dao)       // garantiza que existan los usuarios de prueba
-        val encontrado = dao.buscarUsuario(usuario, pin)
+        val encontrado = when (val r = llamarUsuarios { it.login(LoginRequest(usuario, pin)) }) {
+            is Resultado.Exito -> r.dato.aEntidad(pin).also { dao.guardarUsuario(it) }
+            is Resultado.Error -> if (r.sinConexion) dao.buscarUsuario(usuario, pin)?.takeIf { it.activo } else null
+        }
         usuarioActual = encontrado
         if (encontrado != null) sincronizar()       // trae lo último del servidor
         return encontrado
@@ -71,6 +92,7 @@ class MPazRepository(
      * Devuelve true si se sincronizó.
      */
     suspend fun sincronizar(): Boolean {
+        if (usuariosApi != null) sincronizarUsuarios()   // nombres y cuentas nuevas (registro, administrador)
         val api = contenidosApi ?: return false
         val datos = intentar {
             val contenidos = api.listar()
@@ -214,5 +236,91 @@ class MPazRepository(
     suspend fun volverARevision(contenidoId: Int) {
         val c = dao.buscarContenido(contenidoId) ?: return
         actualizar(c.copy(estado = Estado.PENDIENTE, asignado = false))
+    }
+
+    // ---------- Usuarios (ms-usuarios) ----------
+    // Registro, recuperación, perfil y administración necesitan el servidor: son datos compartidos.
+    // Devuelven Resultado para que la pantalla muestre el mensaje exacto del servidor (409, 401, 404...).
+
+    fun usuarios(): Flow<List<UsuarioEntity>> = dao.observarUsuarios()
+
+    suspend fun registrar(usuario: String, nombre: String, correo: String, pin: String): Resultado<UsuarioEntity> =
+        llamarUsuarios { it.registrar(RegistroRequest(usuario, nombre, correo, pin)) }
+            .mapear { dto -> dto.aEntidad(pin).also { dao.guardarUsuario(it) } }
+
+    /** Devuelve el código de 6 dígitos (en un sistema real llegaría por correo). */
+    suspend fun solicitarRecuperacion(usuario: String, correo: String): Resultado<String> =
+        llamarUsuarios { it.recuperar(RecuperarRequest(usuario, correo)) }.mapear { it.codigo }
+
+    suspend fun restablecerPin(usuario: String, codigo: String, pinNuevo: String): Resultado<Unit> =
+        llamarUsuarios { it.restablecer(RestablecerRequest(usuario, codigo, pinNuevo)) }
+            .mapear {
+                // Actualiza también la copia local, para poder entrar con el PIN nuevo sin conexión
+                dao.buscarPorUsuario(usuario)?.let { local -> dao.guardarUsuario(local.copy(pin = pinNuevo)) }
+                Unit
+            }
+
+    suspend fun actualizarPerfil(nombre: String, correo: String, pinActual: String, pinNuevo: String): Resultado<UsuarioEntity> {
+        val actual = usuarioActual ?: return Resultado.Error("No hay una sesión activa")
+        return llamarUsuarios { it.perfil(actual.id, PerfilRequest(nombre, correo, pinActual, pinNuevo)) }
+            .mapear { dto ->
+                dto.aEntidad(pinNuevo.ifBlank { pinActual }).also {
+                    dao.guardarUsuario(it)
+                    usuarioActual = it
+                }
+            }
+    }
+
+    /** Trae todos los usuarios del servidor. El servidor no envía PIN: se conserva el que ya había en Room. */
+    suspend fun sincronizarUsuarios(): Boolean {
+        val r = llamarUsuarios { it.listar() }
+        if (r !is Resultado.Exito) return false
+        val pines = dao.usuarios().associate { it.id to it.pin }
+        val lista = r.dato.map { it.aEntidad(pines[it.id] ?: "") }
+        dao.guardarUsuarios(lista)
+        dao.borrarUsuariosExcepto(lista.map { it.id })
+        return true
+    }
+
+    /** Administrador: crear (id = 0) o editar un usuario. PIN vacío al editar = no cambiar. */
+    suspend fun guardarUsuario(u: UsuarioEntity, pin: String): Resultado<UsuarioEntity> {
+        val req = UsuarioAdminRequest(u.usuario, u.nombre, u.correo, u.rol, pin, u.activo)
+        return llamarUsuarios { if (u.id == 0) it.crear(req) else it.actualizar(u.id, req) }
+            .mapear { dto -> dto.aEntidad(pin.ifBlank { u.pin }).also { dao.guardarUsuario(it) } }
+    }
+
+    suspend fun eliminarUsuario(u: UsuarioEntity): Resultado<Unit> =
+        llamarUsuarios { it.eliminar(u.id) }.mapear { dao.eliminarUsuario(u.id) }
+
+    /**
+     * Llama a ms-usuarios y traduce las excepciones:
+     * - HttpException (400, 401, 403, 404, 409): el servidor respondió; se muestra su mensaje.
+     * - Cualquier otra (IOException, timeout): no hay conexión.
+     */
+    private suspend fun <T> llamarUsuarios(llamada: suspend (UsuariosApi) -> T): Resultado<T> {
+        val api = usuariosApi ?: return Resultado.Error("El servicio de usuarios no está disponible", sinConexion = true)
+        return try {
+            Resultado.Exito(llamada(api)).also { _enLinea.value = true }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            _enLinea.value = true
+            Resultado.Error(mensajeDelServidor(e))
+        } catch (e: Exception) {
+            _enLinea.value = false
+            Resultado.Error("No hay conexión con el servidor. Intenta más tarde.", sinConexion = true)
+        }
+    }
+
+    private fun mensajeDelServidor(e: HttpException): String {
+        val cuerpo = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
+        val error = runCatching { Gson().fromJson(cuerpo, ErrorServidor::class.java) }.getOrNull()
+        return error?.campos?.values?.firstOrNull() ?: error?.mensaje ?: when (e.code()) {
+            401 -> "Usuario o PIN incorrectos"
+            403 -> "La cuenta está desactivada"
+            404 -> "No se encontró el usuario"
+            409 -> "El usuario o el correo ya existen"
+            else -> "Error del servidor (${e.code()})"
+        }
     }
 }

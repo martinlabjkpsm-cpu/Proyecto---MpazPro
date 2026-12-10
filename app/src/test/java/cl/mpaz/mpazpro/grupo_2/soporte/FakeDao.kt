@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 
 class FakeDao : AppDao {
 
-    private val usuarios = mutableListOf<UsuarioEntity>()
+    private val usuarios = MutableStateFlow<List<UsuarioEntity>>(emptyList())
     private val contenidos = MutableStateFlow<List<ContenidoEntity>>(emptyList())
     private val preguntas = mutableListOf<PreguntaEntity>()
     private val intentos = MutableStateFlow<List<IntentoEntity>>(emptyList())
@@ -36,15 +36,42 @@ class FakeDao : AppDao {
 
     // ---- usuarios ----
     override suspend fun insertarUsuarios(usuarios: List<UsuarioEntity>) {
-        usuarios.forEach { this.usuarios += it.copy(id = sigUsuario++) }
+        usuarios.forEach { this.usuarios.value = this.usuarios.value + it.copy(id = sigUsuario++) }
     }
 
     override suspend fun buscarUsuario(usuario: String, pin: String): UsuarioEntity? =
-        usuarios.firstOrNull { it.usuario == usuario && it.pin == pin }
+        usuarios.value.firstOrNull { it.usuario == usuario && it.pin == pin }
 
-    override suspend fun estudiantes(): List<UsuarioEntity> = usuarios.filter { it.rol == Rol.ESTUDIANTE }
+    override suspend fun estudiantes(): List<UsuarioEntity> = usuarios.value.filter { it.rol == Rol.ESTUDIANTE }
 
-    override suspend fun contarUsuarios(): Int = usuarios.size
+    override suspend fun contarUsuarios(): Int = usuarios.value.size
+
+    // ---- usuarios (ms-usuarios) ----
+    override fun observarUsuarios(): Flow<List<UsuarioEntity>> =
+        usuarios.map { lista -> lista.sortedWith(compareBy<UsuarioEntity>({ it.rol.name }, { it.nombre })) }
+
+    override suspend fun usuarios(): List<UsuarioEntity> = usuarios.value
+
+    override suspend fun buscarPorUsuario(usuario: String): UsuarioEntity? =
+        usuarios.value.firstOrNull { it.usuario == usuario }
+
+    override suspend fun guardarUsuario(usuario: UsuarioEntity) {
+        val fila = if (usuario.id == 0) usuario.copy(id = sigUsuario++) else usuario
+        sigUsuario = maxOf(sigUsuario, fila.id + 1)
+        usuarios.value = usuarios.value.filter { it.id != fila.id } + fila
+    }
+
+    override suspend fun guardarUsuarios(usuarios: List<UsuarioEntity>) {
+        usuarios.forEach { guardarUsuario(it) }
+    }
+
+    override suspend fun eliminarUsuario(id: Int) {
+        usuarios.value = usuarios.value.filter { it.id != id }
+    }
+
+    override suspend fun borrarUsuariosExcepto(ids: List<Int>) {
+        usuarios.value = usuarios.value.filter { it.id in ids }
+    }
 
     // ---- contenidos ----
     override suspend fun insertarContenido(contenido: ContenidoEntity): Long {
