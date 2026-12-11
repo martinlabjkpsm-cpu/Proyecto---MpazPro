@@ -69,12 +69,13 @@ Retrofit 2.11 + Gson, OkHttp 4.12 (caché HTTP), Coil 3 (imágenes), corrutinas.
 
 | Dato | Valor |
 |---|---|
-| Código | Repositorio https://github.com/martinlabjkpsm-cpu/mpazpro-api (ms-contenidos y ms-resultados) |
+| Código | Repositorio https://github.com/martinlabjkpsm-cpu/mpazpro-api (ms-contenidos, ms-resultados y ms-usuarios) |
 | Tecnología | Java 21 · Spring Boot 4.1 · Spring Data JPA · PostgreSQL (base `mpazpro` en el RDS o local) |
-| Servidor | Instancia EC2 `mpazpro-api` (Ubuntu, AWS) con IP elástica `184.197.243.37`; cada microservicio es un servicio `systemd` que arranca solo |
-| Base de datos | `mpazpro` en el RDS PostgreSQL (`gotita-db`), separada de la base de Gotita |
-| ms-contenidos | `http://184.197.243.37:8080/api/v1/` — contenidos y preguntas (Swagger: `http://184.197.243.37:8080/swagger-ui.html`) |
-| ms-resultados | `http://184.197.243.37:8081/api/v1/` — intentos y respuestas (Swagger: `http://184.197.243.37:8081/swagger-ui.html`) |
+| Servidor | Instancia EC2 `mpazpro-api` (Ubuntu, AWS) con IP elástica `184.192.105.42`; cada microservicio es un servicio `systemd` que arranca solo |
+| Base de datos | `mpazpro` en el RDS PostgreSQL `mpazpro-db` (`mpazpro-db.clemsmboxzas.us-east-1.rds.amazonaws.com:5432`) |
+| ms-contenidos | `http://184.192.105.42:8080/api/v1/` — contenidos y preguntas (Swagger: `http://184.192.105.42:8080/swagger-ui.html`) |
+| ms-resultados | `http://184.192.105.42:8081/api/v1/` — intentos y respuestas (Swagger: `http://184.192.105.42:8081/swagger-ui.html`) |
+| ms-usuarios | `http://184.192.105.42:8082/api/v1/` — login, registro, recuperación de PIN, perfil y CRUD de usuarios (Swagger: `http://184.192.105.42:8082/swagger-ui.html`) |
 
 | Microservicio | Método | Endpoint | Quién lo usa en la app |
 |---|---|---|---|
@@ -87,6 +88,11 @@ Retrofit 2.11 + Gson, OkHttp 4.12 (caché HTTP), Coil 3 (imágenes), corrutinas.
 | | DELETE | `/preguntas/{id}` | Docente: eliminar pregunta |
 | ms-resultados | GET | `/intentos` | Todos, al iniciar sesión (el docente ve los intentos de todos los estudiantes) |
 | | POST | `/intentos` | Estudiante: guardar desafío o prueba final con sus respuestas |
+| ms-usuarios | POST | `/auth/login` · `/auth/registro` | Todos: iniciar sesión · Público: registrarse como estudiante |
+| | POST | `/auth/recuperar` · `/auth/restablecer` | Público: pedir código y definir un PIN nuevo |
+| | GET · POST | `/usuarios` | Administrador: listar y crear usuarios (encabezado `X-Api-Key`) |
+| | PUT · DELETE | `/usuarios/{id}` | Administrador: editar, activar/desactivar y eliminar usuarios |
+| | PUT | `/usuarios/{id}/perfil` | Todos: editar mi perfil |
 
 **Cómo se integra (MVVM):** los ViewModels no cambiaron. `MPazRepository` recibe `ContenidosApi` y `ResultadosApi`
 (Retrofit, carpeta `data/remote/microservicios`) además del DAO de Room:
@@ -101,7 +107,7 @@ Retrofit 2.11 + Gson, OkHttp 4.12 (caché HTTP), Coil 3 (imágenes), corrutinas.
    cambio se guarda solo en Room. `repositorio.enLinea` indica si la última llamada funcionó.
 
 Tiempos de espera cortos (3 s para conectar) en `RetrofitMicroservicios`, para que la app no se quede esperando
-si los microservicios están apagados. La dirección está en `IP_SERVIDOR` (184.197.243.37); para usarlos en el PC con el
+si los microservicios están apagados. La dirección está en `IP_SERVIDOR` (184.192.105.42); para usarlos en el PC con el
 emulador, cambiar por `IP_PC_DESDE_EMULADOR` (10.0.2.2).
 
 Pruebas: `microservicios/MicroserviciosRepositoryTest` (Kotest + MockK + FakeDao): sincronización, CRUD de contenidos
@@ -148,12 +154,12 @@ La firma está configurada en `app/build.gradle.kts` (`signingConfigs`). Las con
    ```
 4. Terminar el asistente con la variante **release** → Create (o en Terminal: `./gradlew assembleRelease`).
 5. El APK queda en `app/release/app-release.apk` (asistente) o `app/build/outputs/apk/release/` (Terminal).
-6. Como pide el encargo, subir a GitHub el `.jks` y el APK firmado (copiarlo a una carpeta `apk/`), y poner en el
-   README una captura del APK y del `.jks`.
+6. Como pide el encargo, subir a GitHub el `.jks` (raíz del proyecto) y el APK firmado (`app/release/app-release.apk`).
+   `keystore.properties` (las contraseñas) no se sube.
 
 ## 7. Cómo ejecutar
 
 1. Clonar `https://github.com/martinlabjkpsm-cpu/Proyecto---MpazPro.git` y abrir con Android Studio, JDK 17.
 2. Sincronizar Gradle y ejecutar en emulador o teléfono con Android 8.0 (API 26) o superior, con internet
    para ver los compañeros Pokémon.
-3. Usuarios de prueba: `utp01` / `docente01` (PIN 1234) · `est01` / `est02` (PIN 1111).
+3. Usuarios de prueba: `admin01` / `utp01` / `docente01` (PIN 1234) · `est01` / `est02` (PIN 1111).
